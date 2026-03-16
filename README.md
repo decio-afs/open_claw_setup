@@ -22,13 +22,14 @@ code-repo/
 
 1. **Clone this repository**
    ```bash
-   git clone https://github.com/yourusername/openclaw-blueprint-code.git
-   cd openclaw-blueprint-code
+   git clone https://github.com/decio-afs/open_claw_setup.git
+   cd open_claw_setup
    ```
 
-2. **Install OpenClaw CLI**
+2. **Install OpenClaw Gateway**
    ```bash
    npm install -g openclaw
+   openclaw gateway start
    ```
 
 3. **Set up your environment**
@@ -37,9 +38,14 @@ code-repo/
    # Edit .env with your API keys
    ```
 
-4. **Run your first skill**
+4. **Copy skills to your OpenClaw workspace**
    ```bash
-   openclaw skill run chapter-04/skills/fetch_stock_price.yaml
+   cp -r chapter-04/skills/* ~/.openclaw/skills/
+   ```
+
+5. **Run a skill**
+   ```bash
+   openclaw skills list
    ```
 
 ## 🔑 Required API Keys
