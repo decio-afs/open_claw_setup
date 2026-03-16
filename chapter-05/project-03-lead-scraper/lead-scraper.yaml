@@ -1,0 +1,290 @@
+# Lead Scraper - Automated Lead Generation
+# Finds and scores potential customers from multiple sources
+
+name: lead_scraper
+description: Automated lead generation with scoring and enrichment
+version: "2.0"
+
+parameters:
+  keywords:
+    type: string
+    description: "Search keywords for finding leads"
+    required: true
+    example: "SaaS startups funding"
+  
+  location:
+    type: string
+    description: "Geographic location filter"
+    required: false
+    default: ""
+  
+  sources:
+    type: array
+    description: "Sources to search"
+    default: ["linkedin", "crunchbase", "google"]
+  
+  min_score:
+    type: integer
+    description: "Minimum lead score to keep (0-100)"
+    default: 70
+  
+  max_results:
+    type: integer
+    description: "Maximum leads to collect"
+    default: 50
+  
+  output_format:
+    type: string
+    description: "Output format"
+    default: "csv"
+    enum: ["csv", "json", "both"]
+
+workflow:
+  # Step 1: Load scoring configuration
+  - name: load_scoring
+    tool: file_read
+    input:
+      path: "./scoring-rules.yaml"
+
+  # Step 2: Search for leads across sources
+  - name: search_leads
+    tool: for_each
+    input:
+      items: "{{sources}}"
+      action:
+        - name: search_source
+          tool: conditional
+          input:
+            condition: "{{item}}"
+            cases:
+              linkedin:
+                - tool: web_search
+                  input:
+                    query: "site:linkedin.com/company {{keywords}} {{location}}"
+                    count: 10
+                  output: raw_results
+                - tool: ai_complete
+                  input:
+                    prompt: |
+                      Extract company information from these LinkedIn search results.
+                      For each company, extract: name, website, industry, size, location.
+                      Return JSON array of leads.
+                      
+                      Results: {{raw_results}}
+                  output: leads
+              
+              crunchbase:
+                - tool: web_search
+                  input:
+                    query: "site:crunchbase.com {{keywords}} funding {{location}}"
+                    count: 10
+                  output: raw_results
+                - tool: ai_complete
+                  input:
+                    prompt: |
+                      Extract funding and company data from Crunchbase results.
+                      Include: company name, funding amount, stage, website.
+                      Return JSON array.
+                      
+                      Results: {{raw_results}}
+                  output: leads
+              
+              google:
+                - tool: web_search
+                  input:
+                    query: "{{keywords}} company {{location}} contact"
+                    count: 15
+                  output: raw_results
+                - tool: ai_complete
+                  input:
+                    prompt: |
+                      Extract company information from search results.
+                      Look for: company names, websites, contact info.
+                      Return JSON array of potential leads.
+                      
+                      Results: {{raw_results}}
+                  output: leads
+
+  # Step 3: Combine and deduplicate
+  - name: combine_leads
+    tool: ai_complete
+    input:
+      prompt: |
+        Combine leads from multiple sources and remove duplicates.
+        Match by company name (fuzzy matching) or website domain.
+        
+        Leads: {{search_leads}}
+        
+        Return deduplicated array with source attribution.
+
+  # Step 4: Enrich leads with additional data
+  - name: enrich_leads
+    tool: for_each
+    input:
+      items: "{{combine_leads}}"
+      max_items: "{{max_results}}"
+      action:
+        - name: fetch_website
+          tool: web_fetch
+          input:
+            url: "{{item.website}}"
+            max_chars: 3000
+          output: website_content
+        
+        - name: extract_contacts
+          tool: ai_complete
+          input:
+            prompt: |
+              From this company website, extract:
+              - Email addresses
+              - Phone numbers
+              - Key personnel names/titles
+              - Company description
+              - Products/services
+              
+              Website content: {{website_content}}
+              
+              Return JSON with extracted data.
+        
+        - name: search_social
+          tool: web_search
+          input:
+            query: "{{item.company_name}} LinkedIn CEO founder"
+            count: 3
+          output: social_data
+
+  # Step 5: Score leads based on criteria
+  - name: score_leads
+    tool: for_each
+    input:
+      items: "{{enrich_leads}}"
+      action:
+        - tool: ai_complete
+          input:
+            prompt: |
+              Score this lead (0-100) based on the scoring rules.
+              
+              Scoring Rules: {{load_scoring}}
+              
+              Lead Data: {{item}}
+              
+              Provide:
+              1. Total score (0-100)
+              2. Breakdown by criteria
+              3. Reasoning
+              4. Recommended action
+              
+              Return as JSON:
+              {
+                "score": 85,
+                "breakdown": {"criterion": points},
+                "reasoning": "...",
+                "action": "..."
+              }
+          output: scored_lead
+
+  # Step 6: Filter by minimum score
+  - name: filter_by_score
+    tool: ai_complete
+    input:
+      prompt: |
+        Filter leads to only include those with score >= {{min_score}}.
+        Sort by score (highest first).
+        
+        Leads: {{score_leads}}
+        
+        Return filtered, sorted array.
+
+  # Step 7: Export results
+  - name: export_results
+    tool: conditional
+    input:
+      condition: "{{output_format}}"
+      cases:
+        csv:
+          - tool: ai_complete
+            input:
+              prompt: |
+                Convert these leads to CSV format with headers:
+                score,company_name,website,industry,contact_name,email,phone,reasoning
+                
+                Leads: {{filter_by_score}}
+            output: csv_content
+          
+          - tool: file_write
+            input:
+              path: "./output/leads_{{date}}.csv"
+              content: "{{csv_content}}"
+        
+        json:
+          - tool: file_write
+            input:
+              path: "./output/leads_{{date}}.json"
+              content: "{{to_json filter_by_score}}"
+        
+        both:
+          - tool: ai_complete
+            input:
+              prompt: |
+                Convert to CSV: {{filter_by_score}}
+            output: csv_content
+          
+          - tool: file_write
+            input:
+              path: "./output/leads_{{date}}.csv"
+              content: "{{csv_content}}"
+          
+          - tool: file_write
+            input:
+              path: "./output/leads_{{date}}.json"
+              content: "{{to_json filter_by_score}}"
+
+  # Step 8: Send alerts for high-value leads
+  - name: alert_high_value
+    tool: for_each
+    input:
+      items: "{{filter_by_score}}"
+      condition: "{{item.score}} >= 90"
+      action:
+        - tool: telegram_send
+          input:
+            chat_id: "{{env.TELEGRAM_CHAT_ID}}"
+            message: |
+              🔥 HIGH VALUE LEAD (Score: {{item.scored_lead.score}})
+              
+              Company: {{item.company_name}}
+              Website: {{item.website}}
+              Industry: {{item.industry}}
+              
+              Contact: {{item.extract_contacts.contact_name}}
+              Email: {{item.extract_contacts.email}}
+              
+              Why: {{item.scored_lead.reasoning}}
+
+  # Step 9: Summary
+  - name: summary
+    tool: console_print
+    input:
+      message: |
+        ✅ Lead Scraping Complete
+        
+        Total leads found: {{combine_leads.length}}
+        Leads meeting criteria (≥{{min_score}}): {{filter_by_score.length}}
+        
+        Top 5 by score:
+        {{#filter_by_score limit=5}}
+        {{scored_lead.score}} - {{company_name}} ({{website}})
+        {{/filter_by_score}}
+        
+        Output saved to:
+        - ./output/leads_{{date}}.{{output_format}}
+
+timeout: 600  # 10 minutes
+on_error:
+  - tool: console_print
+    input:
+      message: "❌ Lead scraping error: {{error.message}}"
+  - tool: telegram_send
+    input:
+      chat_id: "{{env.TELEGRAM_CHAT_ID}}"
+      message: "Lead scraper failed: {{error.message}}"

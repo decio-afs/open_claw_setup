@@ -1,0 +1,260 @@
+# AI Digest Bot - Daily Tech News Summarizer
+# Curates and summarizes AI/tech news from multiple sources
+
+name: ai_digest_bot
+description: Automated daily digest of AI and technology news
+version: "2.0"
+
+parameters:
+  sources_file:
+    type: string
+    description: "Path to sources.json configuration"
+    default: "./sources.json"
+  
+  max_articles:
+    type: integer
+    description: "Maximum articles to include in digest"
+    default: 10
+  
+  interests:
+    type: array
+    description: "Topics to prioritize"
+    default: ["artificial intelligence", "machine learning", "LLM", "generative AI", "robotics"]
+  
+  exclude_topics:
+    type: array
+    description: "Topics to filter out"
+    default: ["crypto", "NFT", "blockchain"]
+  
+  summary_style:
+    type: string
+    description: "Style of summaries"
+    default: "bullet_points"
+    enum: ["bullet_points", "paragraph", "executive", "detailed"]
+  
+  output_format:
+    type: string
+    description: "Output format"
+    default: "telegram"
+    enum: ["telegram", "email", "markdown", "html"]
+
+workflow:
+  # Step 1: Load source configuration
+  - name: load_sources
+    tool: file_read
+    input:
+      path: "{{sources_file}}"
+
+  # Step 2: Fetch articles from all sources
+  - name: fetch_articles
+    tool: for_each
+    input:
+      items: "{{load_sources.sources}}"
+      action:
+        - name: fetch_source
+          tool: conditional
+          input:
+            condition: "{{item.type}}"
+            cases:
+              rss:
+                - tool: web_fetch
+                  input:
+                    url: "{{item.url}}"
+                  output: raw_content
+                - tool: ai_complete
+                  input:
+                    prompt: |
+                      Parse this RSS/XML content and extract articles.
+                      Return JSON array: [{"title": "", "url": "", "summary": "", "published": ""}]
+                      
+                      Content: {{raw_content}}
+                  output: articles
+              
+              hackernews:
+                - tool: web_search
+                  input:
+                    query: "site:news.ycombinator.com AI artificial intelligence"
+                    count: 5
+                  output: articles
+              
+              reddit:
+                - tool: web_search
+                  input:
+                    query: "site:reddit.com/r/{{item.subreddit}} top today"
+                    count: 5
+                  output: articles
+
+  # Step 3: Combine and deduplicate articles
+  - name: combine_articles
+    tool: ai_complete
+    input:
+      prompt: |
+        Combine these articles from multiple sources, remove duplicates (same URL or very similar titles).
+        Return unique articles as JSON array.
+        
+        Articles: {{fetch_articles}}
+        
+        Output: {"articles": [{"title": "", "url": "", "source": "", "summary": ""}]}
+
+  # Step 4: Filter by interests and relevance
+  - name: filter_articles
+    tool: ai_complete
+    input:
+      prompt: |
+        Filter these articles based on user interests and exclusions.
+        
+        Interests: {{interests}}
+        Exclude: {{exclude_topics}}
+        
+        Articles: {{combine_articles.articles}}
+        
+        Score each article 0-100 based on relevance to interests.
+        Return top {{max_articles}} articles as JSON:
+        {
+          "selected": [
+            {"title": "", "url": "", "source": "", "relevance_score": 95, "reason": ""}
+          ],
+          "total_found": number
+        }
+
+  # Step 5: Generate summaries for selected articles
+  - name: summarize_articles
+    tool: for_each
+    input:
+      items: "{{filter_articles.selected}}"
+      action:
+        - tool: web_fetch
+          input:
+            url: "{{item.url}}"
+            max_chars: 5000
+          output: article_content
+        
+        - tool: ai_complete
+          input:
+            prompt: |
+              Summarize this article in {{summary_style}} format.
+              
+              Article Title: {{item.title}}
+              Article Content: {{article_content}}
+              
+              Provide:
+              1. Key takeaways (2-3 points)
+              2. Why it matters
+              3. Estimated read time
+              
+              Keep under 150 words.
+          output: summary
+
+  # Step 6: Generate digest metadata
+  - name: generate_metadata
+    tool: ai_complete
+    input:
+      prompt: |
+        Analyze these summarized articles and generate metadata:
+        
+        Articles: {{summarize_articles}}
+        
+        Provide:
+        1. Trending topics/hashtags (max 5)
+        2. Overall sentiment (positive/neutral/negative)
+        3. Notable trends or patterns
+        4. Estimated reading time saved vs reading originals
+        
+        Return as JSON.
+
+  # Step 7: Format and deliver digest
+  - name: deliver_digest
+    tool: conditional
+    input:
+      condition: "{{output_format}}"
+      cases:
+        telegram:
+          - tool: telegram_send
+            input:
+              chat_id: "{{env.TELEGRAM_CHAT_ID}}"
+              message: |
+                🤖 AI Daily Digest - {{date}}
+                ═══════════════════════════════════
+                
+                📰 {{filter_articles.selected.length}} articles from {{load_sources.sources.length}} sources
+                ⏱️ Time saved: ~{{generate_metadata.time_saved}} minutes
+                
+                ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+                🔥 TOP STORIES
+                ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+                {{#summarize_articles}}
+                
+                {{index}}. {{title}}
+                   📰 {{source}} | Score: {{relevance_score}}/100
+                   
+                   {{summary}}
+                   
+                   🔗 {{url}}
+                {{/summarize_articles}}
+                
+                ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+                📊 TRENDING: {{generate_metadata.topics}}
+                😊 SENTIMENT: {{generate_metadata.sentiment}}
+                
+                Generated by AI Digest Bot 🤖
+
+        markdown:
+          - tool: file_write
+            input:
+              path: "./digest/{{date}}-digest.md"
+              content: |
+                # AI Daily Digest - {{date}}
+                
+                ## Summary
+                - **Articles**: {{filter_articles.selected.length}}
+                - **Sources**: {{load_sources.sources.length}}
+                - **Time Saved**: {{generate_metadata.time_saved}} minutes
+                
+                ## Top Stories
+                {{#summarize_articles}}
+                ### {{title}}
+                *Source: {{source}}*
+                
+                {{summary}}
+                
+                [Read full article]({{url}})
+                {{/summarize_articles}}
+                
+                ## Trending Topics
+                {{generate_metadata.topics}}
+
+  # Step 8: Save digest to archive
+  - name: archive_digest
+    tool: memory_write
+    input:
+      key: "digest_{{date}}"
+      value: |
+        {
+          "date": "{{date}}",
+          "articles": {{filter_articles.selected}},
+          "summaries": {{summarize_articles}},
+          "metadata": {{generate_metadata}}
+        }
+
+  # Step 9: Completion log
+  - name: complete
+    tool: console_print
+    input:
+      message: |
+        ✅ AI Digest Generated
+        
+        Articles processed: {{filter_articles.total_found}}
+        Selected for digest: {{filter_articles.selected.length}}
+        Sources checked: {{load_sources.sources.length}}
+        
+        Trending: {{generate_metadata.topics}}
+
+timeout: 300
+on_error:
+  - tool: telegram_send
+    input:
+      chat_id: "{{env.TELEGRAM_CHAT_ID}}"
+      message: "❌ AI Digest generation failed: {{error.message}}"
+  - tool: console_print
+    input:
+      message: "Error generating digest: {{error.message}}"

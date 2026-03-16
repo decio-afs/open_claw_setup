@@ -1,0 +1,272 @@
+# Subagent Researcher - Individual Research Agent
+# This subagent performs focused research on a specific domain/topic
+
+name: subagent_researcher
+description: Individual research subagent for domain-specific investigation
+version: "1.0"
+
+# Parameters passed from the orchestrator
+parameters:
+  topic:
+    type: string
+    description: "Main research topic"
+    required: true
+  
+  domain:
+    type: string
+    description: "Research domain (market, technical, competitive, academic)"
+    required: true
+  
+  research_questions:
+    type: array
+    description: "Specific questions to answer"
+    required: true
+  
+  depth:
+    type: string
+    description: "Research depth level"
+    default: "standard"
+    enum: ["quick", "standard", "comprehensive"]
+  
+  priority:
+    type: string
+    description: "Priority level for this research"
+    default: "medium"
+    enum: ["high", "medium", "low"]
+  
+  max_sources:
+    type: integer
+    description: "Maximum sources to collect"
+    default: 10
+  
+  time_range:
+    type: string
+    description: "Time range for recent information"
+    default: "1 year"
+
+workflow:
+  # Step 1: Plan research approach for this domain
+  - name: plan_research
+    tool: ai_complete
+    input:
+      prompt: |
+        Create a research plan for this domain.
+        
+        Topic: {{topic}}
+        Domain: {{domain}}
+        Research Questions: {{research_questions}}
+        Depth: {{depth}}
+        
+        Identify:
+        1. Best search queries for this domain
+        2. Authoritative sources to prioritize
+        3. Types of information to gather
+        4. Search strategy
+        
+        Return structured research plan.
+    output: domain_plan
+
+  # Step 2: Perform web searches based on plan
+  - name: web_research
+    tool: for_each
+    input:
+      items: "{{domain_plan.search_queries}}"
+      max_items: "{{depth == 'quick' ? 3 : depth == 'comprehensive' ? 8 : 5}}"
+      action:
+        - name: search
+          tool: web_search
+          input:
+            query: "{{item}}"
+            count: "{{depth == 'comprehensive' ? 10 : 5}}"
+            freshness: "{{depth == 'quick' ? 'py' : '1year'}}"
+          output: search_results
+        
+        - name: analyze_results
+          tool: ai_complete
+          input:
+            prompt: |
+              Extract relevant information from search results for:
+              Query: {{item}}
+              Domain: {{domain}}
+              
+              Focus on answering: {{research_questions}}
+              
+              Extract:
+              - Key facts and data points
+              - Relevant quotes
+              - Source URLs
+              - Publication dates
+              
+              Return structured findings.
+            max_tokens: 2000
+          output: extracted_findings
+    output: web_findings
+
+  # Step 3: Fetch detailed content from key sources
+  - name: deep_dive
+    tool: for_each
+    input:
+      items: "{{web_findings | top_sources: 5}}"
+      condition: "{{depth != 'quick'}}"
+      action:
+        - name: fetch_content
+          tool: web_fetch
+          input:
+            url: "{{item.url}}"
+            max_chars: 5000
+          output: page_content
+        
+        - name: extract_details
+          tool: ai_complete
+          input:
+            prompt: |
+              Extract detailed information from this source.
+              
+              URL: {{item.url}}
+              Content: {{page_content}}
+              
+              Focus on:
+              - Statistics and data
+              - Expert opinions
+              - Case studies
+              - Future predictions
+              
+              Return structured extraction.
+          output: detailed_extraction
+    output: deep_findings
+
+  # Step 4: Search for academic sources if relevant
+  - name: academic_search
+    tool: conditional
+    input:
+      condition: "{{domain == 'academic' || domain == 'technical'}}"
+      cases:
+        "true":
+          - tool: web_search
+            input:
+              query: "site:arxiv.org OR site:pubmed.ncbi.nlm.nih.gov OR site:scholar.google.com {{topic}}"
+              count: 5
+            output: academic_results
+          
+          - tool: ai_complete
+            input:
+              prompt: |
+                Extract academic paper information:
+                
+                Results: {{academic_results}}
+                
+                For each paper:
+                - Title
+                - Authors
+                - Publication date
+                - Key findings
+                - Relevance to topic
+              
+              Return structured academic findings.
+            output: academic_findings
+        "false":
+          - tool: ai_complete
+            input:
+              prompt: "No academic search needed for this domain"
+            output: academic_findings
+    output: academic_data
+
+  # Step 5: Compile and organize all findings
+  - name: compile_findings
+    tool: ai_complete
+    input:
+      prompt: |
+        Compile all research findings into a structured report.
+        
+        Domain: {{domain}}
+        Topic: {{topic}}
+        
+        Web Research: {{web_findings}}
+        Deep Dive: {{deep_findings}}
+        Academic Sources: {{academic_data}}
+        
+        Organize as:
+        {
+          "domain": "{{domain}}",
+          "topic": "{{topic}}",
+          "research_questions_answered": [...],
+          "key_findings": [
+            {
+              "claim": "...",
+              "evidence": "...",
+              "sources": [...],
+              "confidence": "high/medium/low"
+            }
+          ],
+          "statistics": [...],
+          "trends": [...],
+          "sources": [...],
+          "gaps": [...],
+          "recommendations": [...]
+        }
+      max_tokens: 3000
+    output: compiled_report
+
+  # Step 6: Verify source quality and citation
+  - name: verify_sources
+    tool: ai_complete
+    input:
+      prompt: |
+        Review and verify all sources in the findings.
+        
+        Findings: {{compiled_report}}
+        
+        For each source:
+        1. Assess credibility (high/medium/low)
+        2. Check publication date relevance
+        3. Verify authority in domain
+        4. Note any potential bias
+        
+        Flag any sources that need replacement.
+        
+        Return source assessment.
+    output: source_verification
+
+  # Step 7: Generate domain summary
+  - name: generate_summary
+    tool: ai_complete
+    input:
+      prompt: |
+        Create a concise summary of domain research findings.
+        
+        Domain: {{domain}}
+        Findings: {{compiled_report}}
+        
+        Summary should include:
+        1. 3-5 key takeaways
+        2. Most important statistic
+        3. Critical insight
+        4. Recommended action based on findings
+        
+        Keep to 2-3 paragraphs.
+    output: domain_summary
+
+  # Step 8: Return final output to orchestrator
+  - name: return_results
+    tool: subagent_return
+    input:
+      result:
+        domain: "{{domain}}"
+        status: "complete"
+        summary: "{{domain_summary}}"
+        findings: "{{compiled_report}}"
+        source_count: "{{compiled_report.sources.length}}"
+        source_quality: "{{source_verification}}"
+        confidence_assessment: "{{source_verification.overall_confidence}}"
+        gaps_identified: "{{compiled_report.gaps}}"
+        research_duration: "{{elapsed_time}}"
+
+timeout: 600  # 10 minutes per subagent
+on_error:
+  - tool: subagent_return
+    input:
+      result:
+        domain: "{{domain}}"
+        status: "error"
+        error: "{{error.message}}"
+        partial_findings: "{{web_findings}}"

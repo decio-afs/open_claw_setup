@@ -1,0 +1,34 @@
+[Unit]
+Description=OpenClaw Automation Gateway
+Documentation=https://openclaw.io/docs
+After=network.target
+
+[Service]
+Type=simple
+User=openclaw
+Group=openclaw
+WorkingDirectory=/opt/openclaw
+
+# Environment
+Environment="NODE_ENV=production"
+Environment="OPENCLAW_HOME=/opt/openclaw"
+EnvironmentFile=/opt/openclaw/.env
+
+# Start command
+ExecStart=/usr/bin/node /opt/openclaw/dist/index.js
+
+# Restart policy
+Restart=always
+RestartSec=10
+
+# Resource limits
+LimitAS=1G
+LimitNOFILE=65535
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=openclaw
+
+[Install]
+WantedBy=multi-user.target

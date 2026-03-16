@@ -1,0 +1,71 @@
+{
+  "sources": [
+    {
+      "name": "TechCrunch AI",
+      "url": "https://techcrunch.com/category/artificial-intelligence/feed/",
+      "type": "rss",
+      "enabled": true
+    },
+    {
+      "name": "MIT Technology Review",
+      "url": "https://www.technologyreview.com/feed/",
+      "type": "rss",
+      "enabled": true
+    },
+    {
+      "name": "The Verge AI",
+      "url": "https://www.theverge.com/ai-artificial-intelligence/rss/index.xml",
+      "type": "rss",
+      "enabled": true
+    },
+    {
+      "name": "HackerNews AI",
+      "type": "hackernews",
+      "query": "artificial intelligence OR machine learning OR LLM",
+      "enabled": true
+    },
+    {
+      "name": "Reddit r/artificial",
+      "type": "reddit",
+      "subreddit": "artificial",
+      "enabled": true
+    },
+    {
+      "name": "Reddit r/MachineLearning",
+      "type": "reddit",
+      "subreddit": "MachineLearning",
+      "enabled": true
+    },
+    {
+      "name": "OpenAI Blog",
+      "url": "https://openai.com/blog/rss.xml",
+      "type": "rss",
+      "enabled": true
+    },
+    {
+      "name": "Google AI Blog",
+      "url": "http://ai.googleblog.com/feeds/posts/default",
+      "type": "rss",
+      "enabled": true
+    },
+    {
+      "name": "Anthropic News",
+      "url": "https://www.anthropic.com/rss.xml",
+      "type": "rss",
+      "enabled": true
+    },
+    {
+      "name": "AI Papers (arXiv)",
+      "url": "http://export.arxiv.org/rss/cs.AI",
+      "type": "rss",
+      "enabled": false,
+      "note": "Enable if you want to include academic papers"
+    }
+  ],
+  "settings": {
+    "fetch_timeout": 30,
+    "max_age_hours": 48,
+    "deduplication_enabled": true,
+    "content_quality_filter": true
+  }
+}

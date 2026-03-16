@@ -1,0 +1,133 @@
+# Skill: Memory Example
+# Description: Demonstrates how to use persistent memory in OpenClaw skills
+# Usage: openclaw skill run memory_example.yaml --user_id "user123"
+
+name: memory_example
+description: Example of using memory to remember user preferences and history
+version: "1.0"
+
+parameters:
+  user_id:
+    type: string
+    description: "Unique user identifier"
+    required: true
+  
+  action:
+    type: string
+    description: "Action to perform: 'greet', 'update_pref', or 'show_history'"
+    required: false
+    default: "greet"
+    enum: ["greet", "update_pref", "show_history"]
+  
+  preference:
+    type: string
+    description: "New preference to store (when action=update_pref)"
+    required: false
+
+workflow:
+  # Step 1: Load existing user memory
+  - name: load_memory
+    tool: memory_read
+    input:
+      key: "user_{{user_id}}"
+      default: |
+        {
+          "first_seen": "{{now}}",
+          "visit_count": 0,
+          "preferences": {},
+          "last_interaction": null,
+          "conversation_history": []
+        }
+
+  # Step 2: Process based on action type
+  - name: process_action
+    tool: conditional
+    input:
+      condition: "{{action}}"
+      cases:
+        # Greet user with personalized message
+        greet:
+          - tool: ai_complete
+            input:
+              prompt: |
+                Create a personalized greeting for user {{user_id}}.
+                
+                User data: {{load_memory}}
+                
+                If first visit, welcome them warmly.
+                If returning visitor, acknowledge their {{load_memory.visit_count}} previous visits.
+                
+                Keep it friendly and under 3 sentences.
+            output: greeting
+
+        # Update user preferences
+        update_pref:
+          - tool: memory_update
+            input:
+              key: "user_{{user_id}}"
+              updates:
+                preferences.{{preference.key}}: "{{preference.value}}"
+                last_interaction: "{{now}}"
+          - tool: console_print
+            input:
+              message: "✅ Preference saved: {{preference.key}} = {{preference.value}}"
+
+        # Show user's interaction history
+        show_history:
+          - tool: console_print
+            input:
+              message: |
+                📊 User Profile for {{user_id}}
+                
+                First seen: {{load_memory.first_seen}}
+                Total visits: {{load_memory.visit_count}}
+                Last interaction: {{load_memory.last_interaction}}
+                
+                Preferences:
+                {{#load_memory.preferences}}
+                - {{@key}}: {{this}}
+                {{/load_memory.preferences}}
+
+  # Step 3: Update visit count and save memory
+  - name: update_memory
+    tool: memory_write
+    input:
+      key: "user_{{user_id}}"
+      value: |
+        {
+          "first_seen": "{{load_memory.first_seen}}",
+          "visit_count": {{add load_memory.visit_count 1}},
+          "preferences": {{load_memory.preferences}},
+          "last_interaction": "{{now}}",
+          "conversation_history": [
+            {{#load_memory.conversation_history}}
+            {{this}},
+            {{/load_memory.conversation_history}}
+            {"time": "{{now}}", "action": "{{action}}"}
+          ]
+        }
+
+  # Step 4: Display greeting if action was greet
+  - name: display_greeting
+    tool: conditional
+    input:
+      condition: "{{action}}"
+      cases:
+        greet:
+          - tool: console_print
+            input:
+              message: "{{process_action.greeting}}"
+
+# Memory usage examples:
+# 
+# First visit:
+#   openclaw skill run memory_example.yaml --user_id "alice" --action greet
+#
+# Save a preference:
+#   openclaw skill run memory_example.yaml --user_id "alice" --action update_pref \
+#     --preference '{"key": "theme", "value": "dark"}'
+#
+# Check history:
+#   openclaw skill run memory_example.yaml --user_id "alice" --action show_history
+
+timeout: 15

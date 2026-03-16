@@ -1,0 +1,117 @@
+# Docker Compose Configuration for OpenClaw
+# This sets up a complete OpenClaw environment with all dependencies
+
+version: '3.8'
+
+services:
+  # ==========================================================================
+  # Main OpenClaw Agent Service
+  # ==========================================================================
+  openclaw:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: openclaw-agent
+    restart: unless-stopped
+    
+    # Environment variables
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - WEATHER_API_KEY=${WEATHER_API_KEY}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    
+    # Volume mounts for persistent data
+    volumes:
+      - ./skills:/app/skills:ro
+      - ./config:/app/config:ro
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./memory:/app/memory
+    
+    # Network configuration
+    networks:
+      - openclaw-network
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "openclaw", "status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ==========================================================================
+  # Optional: Redis for shared memory/state (recommended for production)
+  # ==========================================================================
+  redis:
+    image: redis:7-alpine
+    container_name: openclaw-redis
+    restart: unless-stopped
+    
+    # Data persistence
+    volumes:
+      - redis-data:/data
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    
+    networks:
+      - openclaw-network
+
+  # ==========================================================================
+  # Optional: Browser service for headless automation
+  # ==========================================================================
+  browser:
+    image: browserless/chrome:latest
+    container_name: openclaw-browser
+    restart: unless-stopped
+    
+    environment:
+      - MAX_CONCURRENT_SESSIONS=5
+      - CONNECTION_TIMEOUT=30000
+      - MAX_QUEUE_LENGTH=10
+    
+    ports:
+      - "3000:3000"
+    
+    networks:
+      - openclaw-network
+
+  # ==========================================================================
+  # Optional: File server for serving generated reports/dashboards
+  # ==========================================================================
+  nginx:
+    image: nginx:alpine
+    container_name: openclaw-nginx
+    restart: unless-stopped
+    
+    ports:
+      - "8080:80"
+    
+    volumes:
+      - ./output:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    
+    networks:
+      - openclaw-network
+
+# ==============================================================================
+# VOLUMES
+# ==============================================================================
+
+volumes:
+  redis-data:
+    driver: local
+
+# ==============================================================================
+# NETWORKS
+# ==============================================================================
+
+networks:
+  openclaw-network:
+    driver: bridge

@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{report_title}}</title>
+    
+    <!-- Chart.js for visualizations -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* ==========================================================================
+           CSS Variables - Customize brand colors here
+           ========================================================================== */
+        :root {
+            --primary-color: #2563eb;
+            --primary-light: #3b82f6;
+            --primary-dark: #1d4ed8;
+            --secondary-color: #64748b;
+            --success-color: #10b981;
+            --success-light: #d1fae5;
+            --warning-color: #f59e0b;
+            --warning-light: #fef3c7;
+            --danger-color: #ef4444;
+            --danger-light: #fee2e2;
+            
+            --text-primary: #1f2937;
+            --text-secondary: #6b7280;
+            --text-muted: #9ca3af;
+            
+            --bg-primary: #ffffff;
+            --bg-secondary: #f9fafb;
+            --bg-tertiary: #f3f4f6;
+            --border-color: #e5e7eb;
+            
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+            
+            --radius-sm: 6px;
+            --radius-md: 8px;
+            --radius-lg: 12px;
+            
+            --font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        /* ==========================================================================
+           Base Styles
+           ========================================================================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: var(--font-family);
+            font-size: 14px;
+            line-height: 1.6;
+            color: var(--text-primary);
+            background-color: var(--bg-secondary);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ==========================================================================
+           Layout
+           ========================================================================== */
+        .report-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .report-page {
+            background: var(--bg-primary);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            padding: 48px;
+            margin-bottom: 32px;
+        }
+
+        @media print {
+            .report-page {
+                box-shadow: none;
+                page-break-after: always;
+            }
+        }
+
+        /* ==========================================================================
+           Header Section
+           ========================================================================== */
+        .report-header {
+            text-align: center;
+            padding-bottom: 32px;
+            border-bottom: 2px solid var(--border-color);
+            margin-bottom: 32px;
+        }
+
+        .brand-logo {
+            max-height: 48px;
+            margin-bottom: 24px;
+        }
+
+        .report-title {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .client-name {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 16px;
+        }
+
+        .report-meta {
+            display: flex;
+            justify-content: center;
+            gap: 32px;
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .meta-label {
+            font-weight: 500;
+        }
+
+        /* ==========================================================================
+           Executive Summary
+           ========================================================================== */
+        .executive-summary {
+            background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+            color: white;
+            padding: 32px;
+            border-radius: var(--radius-lg);
+            margin-bottom: 32px;
+        }
+
+        .executive-summary h2 {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            opacity: 0.9;
+        }
+
+        .executive-summary p {
+            font-size: 16px;
+            line-height: 1.7;
+            opacity: 0.95;
+        }
+
+        /* ==========================================================================
+           KPI Cards Grid
+           ========================================================================== */
+        .kpi-section {
+            margin-bottom: 32px;
+        }
+
+        .section-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .section-title::before {
+            content: '';
+            width: 4px;
+            height: 24px;
+            background: var(--primary-color);
+            border-radius: 2px;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+        }
+
+        .kpi-card {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 24px;
+            transition: box-shadow 0.2s ease;
+        }
+
+        .kpi-card:hover {
+            box-shadow: var(--shadow-md);
+        }
+
+        .kpi-label {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .kpi-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .kpi-change {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 13px;
+            font-weight: 500;
+            padding: 4px 10px;
+            border-radius: 20px;
+        }
+
+        .kpi-change.positive {
+            background: var(--success-light);
+            color: var(--success-color);
+        }
+
+        .kpi-change.negative {
+            background: var(--danger-light);
+            color: var(--danger-color);
+        }
+
+        .kpi-change.neutral {
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
+        }
+
+        /* ==========================================================================
+           Charts Section
+           ========================================================================== */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .chart-card {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 24px;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .chart-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 250px;
+        }
+
+        /* ==========================================================================
+           Data Tables
+           ========================================================================== */
+        .table-section {
+            margin-bottom: 32px;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        .data-table thead {
+            background: var(--bg-tertiary);
+        }
+
+        .data-table th {
+            padding: 14px 16px;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        .data-table td {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .data-table tbody tr:hover {
+            background: var(--bg-secondary);
+        }
+
+        .data-table .number {
+            text-align: right;
+            font-family: 'SF Mono', monospace;
+        }
+
+        .data-table .positive {
+            color: var(--success-color);
+        }
+
+        .data-table .negative {
+            color: var(--danger-color);
+        }
+
+        /* ==========================================================================
+           Insights & Recommendations
+           ========================================================================== */
+        .insights-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        @media (max-width: 768px) {
+            .insights-section {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .insight-card {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 24px;
+        }
+
+        .insight-card h3 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--text-primary);
+        }
+
+        .insight-list {
+            list-style: none;
+        }
+
+        .insight-list li {
+            padding: 10px 0;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .insight-list li:last-child {
+            border-bottom: none;
+        }
+
+        .insight-icon {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            flex-shrink: 0;
+        }
+
+        .insight-icon.success {
+            background: var(--success-light);
+            color: var(--success-color);
+        }
+
+        .insight-icon.warning {
+            background: var(--warning-light);
+            color: var(--warning-color);
+        }
+
+        .insight-icon.info {
+            background: #dbeafe;
+            color: var(--primary-color);
+        }
+
+        /* ==========================================================================
+           Recommendations
+           ========================================================================== */
+        .recommendations-section {
+            background: var(--bg-tertiary);
+            border-radius: var(--radius-md);
+            padding: 24px;
+            margin-bottom: 32px;
+        }
+
+        .recommendation-item {
+            display: flex;
+            gap: 16px;
+            padding: 16px;
+            background: var(--bg-primary);
+            border-radius: var(--radius-sm);
+            margin-bottom: 12px;
+        }
+
+        .recommendation-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .priority-badge {
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            height: fit-content;
+        }
+
+        .priority-badge.high {
+            background: var(--danger-light);
+            color: var(--danger-color);
+        }
+
+        .priority-badge.medium {
+            background: var(--warning-light);
+            color: var(--warning-color);
+        }
+
+        .priority-badge.low {
+            background: #e0e7ff;
+            color: #4f46e5;
+        }
+
+        .recommendation-content {
+            flex: 1;
+        }
+
+        .recommendation-content h4 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .recommendation-content p {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        /* ==========================================================================
+           Footer
+           ========================================================================== */
+        .report-footer {
+            text-align: center;
+            padding-top: 32px;
+            border-top: 1px solid var(--border-color);
+            color: var(--text-muted);
+            font-size: 12px;
+        }
+
+        .report-footer p {
+            margin-bottom: 4px;
+        }
+
+        /* ==========================================================================
+           Utility Classes
+           ========================================================================== */
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .text-muted { color: var(--text-muted); }
+        .mt-4 { margin-top: 16px; }
+        .mb-4 { margin-bottom: 16px; }
+
+        /* ==========================================================================
+           Print Styles
+           ========================================================================== */
+        @media print {
+            body {
+                background: white;
+            }
+            
+            .report-container {
+                padding: 0;
+            }
+            
+            .report-page {
+                box-shadow: none;
+                padding: 24px;
+            }
+            
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="report-container">
+        <!-- Page 1: Summary & KPIs -->
+        <div class="report-page">
+            <!-- Header -->
+            <header class="report-header">
+                <!-- Replace with your logo: <img src="your-logo.png" alt="Logo" class="brand-logo"> -->
+                <h1 class="report-title">Performance Report</h1>
+                <div class="client-name">{{client_name}}</div>
+                <div class="report-meta">
+                    <div class="meta-item">
+                        <span class="meta-label">Period:</span>
+                        <span>{{period}}</span>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">Generated:</span>
+                        <span>{{generated_at}}</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Executive Summary -->
+            <div class="executive-summary">
+                <h2>📊 Executive Summary</h2>
+                <p>{{insights.executive_summary}}</p>
+            </div>
+
+            <!-- KPI Cards -->
+            <section class="kpi-section">
+                <h2 class="section-title">Key Performance Indicators</h2>
+                <div class="kpi-grid">
+                    {{#each kpis.kpis}}
+                    <div class="kpi-card">
+                        <div class="kpi-label">{{name}}</div>
+                        <div class="kpi-value">{{formatted_value}}</div>
+                        <span class="kpi-change {{change_direction}}">
+                            {{change_symbol}}{{change_percent}}% vs previous period
+                        </span>
+                    </div>
+                    {{/each}}
+                </div>
+            </section>
+        </div>
+
+        <!-- Page 2: Charts & Analytics -->
+        <div class="report-page">
+            <section class="charts-grid">
+                <!-- Traffic Trend Chart -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3 class="chart-title">Traffic Trend</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="trafficChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Traffic Sources Chart -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3 class="chart-title">Traffic Sources</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="sourcesChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Top Pages Chart -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3 class="chart-title">Top Pages</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="pagesChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Device Breakdown Chart -->
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h3 class="chart-title">Device Breakdown</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="deviceChart"></canvas>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Page 3: Data Tables -->
+        <div class="report-page">
+            <section class="table-section">
+                <h2 class="section-title">Top Performing Pages</h2>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Page</th>
+                            <th class="number">Sessions</th>
+                            <th class="number">Pageviews</th>
+                            <th class="number">Avg. Duration</th>
+                            <th class="number">Bounce Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#each analytics.top_pages}}
+                        <tr>
+                            <td>{{page_path}}</td>
+                            <td class="number">{{sessions}}</td>
+                            <td class="number">{{pageviews}}</td>
+                            <td class="number">{{avg_duration}}</td>
+                            <td class="number {{#if high_bounce}}negative{{/if}}">{{bounce_rate}}%</td>
+                        </tr>
+                        {{/each}}
+                    </tbody>
+                </table>
+            </section>
+
+            <section class="table-section">
+                <h2 class="section-title">Traffic by Country</h2>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Country</th>
+                            <th class="number">Users</th>
+                            <th class="number">% of Total</th>
+                            <th class="number">Avg. Session</th>
+                            <th class="number">Conversion Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#each analytics.geo_data}}
+                        <tr>
+                            <td>{{country}}</td>
+                            <td class="number">{{users}}</td>
+                            <td class="number">{{percentage}}%</td>
+                            <td class="number">{{avg_session}}</td>
+                            <td class="number {{#if high_conversion}}positive{{/if}}">{{conversion_rate}}%</td>
+                        </tr>
+                        {{/each}}
+                    </tbody>
+                </table>
+            </section>
+        </div>
+
+        <!-- Page 4: Insights & Recommendations -->
+        <div class="report-page">
+            <section class="insights-section">
+                <div class="insight-card">
+                    <h3>✅ Highlights</h3>
+                    <ul class="insight-list">
+                        {{#each insights.highlights}}
+                        <li>
+                            <span class="insight-icon success">✓</span>
+                            <span>{{.}}</span>
+                        </li>
+                        {{/each}}
+                    </ul>
+                </div>
+
+                <div class="insight-card">
+                    <h3>⚠️ Areas for Improvement</h3>
+                    <ul class="insight-list">
+                        {{#each insights.improvements}}
+                        <li>
+                            <span class="insight-icon warning">!</span>
+                            <span>{{.}}</span>
+                        </li>
+                        {{/each}}
+                    </ul>
+                </div>
+            </section>
+
+            <section class="recommendations-section">
+                <h2 class="section-title">Recommendations</h2>
+                {{#each insights.recommendations}}
+                <div class="recommendation-item">
+                    <span class="priority-badge {{priority}}">{{priority}}</span>
+                    <div class="recommendation-content">
+                        <h4>{{title}}</h4>
+                        <p>{{description}}</p>
+                    </div>
+                </div>
+                {{/each}}
+            </section>
+
+            <!-- Footer -->
+            <footer class="report-footer">
+                <p>This report was generated automatically on {{generated_at}}</p>
+                <p>For questions or additional analysis, please contact your account manager</p>
+                <p class="text-muted">© {{year}} Your Company Name. Confidential.</p>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Chart.js Configuration -->
+    <script>
+        // Traffic Trend Chart
+        const trafficCtx = document.getElementById('trafficChart').getContext('2d');
+        new Chart(trafficCtx, {
+            type: 'line',
+            data: {
+                labels: {{chart_data.traffic.labels}},
+                datasets: [{
+                    label: 'Sessions',
+                    data: {{chart_data.traffic.sessions}},
+                    borderColor: '#2563eb',
+                    backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                    fill: true,
+                    tension: 0.4
+                }, {
+                    label: 'Users',
+                    data: {{chart_data.traffic.users}},
+                    borderColor: '#10b981',
+                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+
+        // Traffic Sources Chart
+        const sourcesCtx = document.getElementById('sourcesChart').getContext('2d');
+        new Chart(sourcesCtx, {
+            type: 'doughnut',
+            data: {
+                labels: {{chart_data.sources.labels}},
+                datasets: [{
+                    data: {{chart_data.sources.values}},
+                    backgroundColor: ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+
+        // Top Pages Chart
+        const pagesCtx = document.getElementById('pagesChart').getContext('2d');
+        new Chart(pagesCtx, {
+            type: 'bar',
+            data: {
+                labels: {{chart_data.pages.labels}},
+                datasets: [{
+                    label: 'Pageviews',
+                    data: {{chart_data.pages.values}},
+                    backgroundColor: '#2563eb'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+
+        // Device Breakdown Chart
+        const deviceCtx = document.getElementById('deviceChart').getContext('2d');
+        new Chart(deviceCtx, {
+            type: 'pie',
+            data: {
+                labels: {{chart_data.devices.labels}},
+                datasets: [{
+                    data: {{chart_data.devices.values}},
+                    backgroundColor: ['#2563eb', '#10b981', '#f59e0b']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>

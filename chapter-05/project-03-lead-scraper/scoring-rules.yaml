@@ -1,0 +1,180 @@
+# Lead Scoring Rules Configuration
+# Customize these criteria to match your ideal customer profile
+
+scoring:
+  # Maximum possible score: 100
+  version: "1.0"
+  
+  # =============================================================================
+  # COMPANY ATTRIBUTES (Total weight: 40)
+  # =============================================================================
+  
+  company_size:
+    weight: 15
+    description: "Number of employees"
+    scores:
+      "1-10": 30      # Too small, limited budget
+      "11-50": 50     # Small but growing
+      "51-200": 80    # Sweet spot - established, agile
+      "201-500": 90   # Ideal - budget and need
+      "501-1000": 75  # Large, slower sales cycle
+      "1000+": 60     # Enterprise, complex
+  
+  funding_stage:
+    weight: 15
+    description: "Company funding status"
+    scores:
+      "Bootstrapped": 40
+      "Pre-seed": 50
+      "Seed": 60
+      "Series A": 80
+      "Series B": 95
+      "Series C": 85
+      "Series D+": 70
+      "Public": 60
+      "Acquired": 50
+  
+  industry:
+    weight: 10
+    description: "Target industries"
+    match_scores:
+      "SaaS": 100
+      "Technology": 95
+      "Fintech": 90
+      "E-commerce": 85
+      "Healthcare": 80
+      "Education": 75
+      "Manufacturing": 60
+    default_score: 50
+
+  # =============================================================================
+  # CONTACT QUALITY (Total weight: 30)
+  # =============================================================================
+  
+  has_decision_maker:
+    weight: 15
+    description: "Contact is a decision maker (VP, Director, C-level)"
+    keywords: ["CEO", "CTO", "VP", "Vice President", "Director", "Head of", "Chief"]
+    score: 100
+    no_match_score: 30
+  
+  has_direct_email:
+    weight: 10
+    description: "Has valid email address"
+    score: 100
+    no_match_score: 0
+  
+  email_domain_match:
+    weight: 5
+    description: "Email matches company domain (not Gmail/Yahoo)"
+    excluded_domains: ["gmail.com", "yahoo.com", "hotmail.com", "outlook.com"]
+    score: 100
+    no_match_score: 40
+
+  # =============================================================================
+  # INTENT SIGNALS (Total weight: 30)
+  # =============================================================================
+  
+  hiring_signal:
+    weight: 15
+    description: "Actively hiring for relevant roles"
+    keywords:
+      - "sales"
+      - "business development"
+      - "growth"
+      - "marketing"
+      - "customer success"
+    score: 100
+  
+  recent_funding:
+    weight: 10
+    description: "Announced funding in last 90 days"
+    time_window_days: 90
+    score: 100
+  
+  technology_stack:
+    weight: 5
+    description: "Uses complementary technologies"
+    indicators:
+      - "Salesforce"
+      - "HubSpot"
+      - "Marketo"
+      - "modern tech stack"
+    score: 100
+
+  # =============================================================================
+  # NEGATIVE SIGNALS (Point deductions)
+  # =============================================================================
+  
+  negative_signals:
+    description: "Factors that reduce lead score"
+    deductions:
+      competitor_mention:
+        keywords: ["using [competitor name]", "satisfied with current"]
+        deduction: -20
+      
+      bad_fit_industry:
+        industries: ["non-profit", "government", "hobby"]
+        deduction: -30
+      
+      recent_layoffs:
+        keywords: ["layoff", "downsizing", "restructuring"]
+        deduction: -25
+      
+      email_bounce:
+        description: "Email verification failed"
+        deduction: -50
+
+  # =============================================================================
+  # SCORE RANGES & ACTIONS
+  # =============================================================================
+  
+  score_interpretation:
+    90-100:
+      label: "Hot Lead"
+      action: "Immediate outreach - high priority"
+      color: "🔥"
+    
+    75-89:
+      label: "Warm Lead"
+      action: "Add to nurture sequence"
+      color: "🌡️"
+    
+    60-74:
+      label: "Qualified"
+      action: "Long-term follow-up"
+      color: "👍"
+    
+    40-59:
+      label: "Low Priority"
+      action: "Monitor for changes"
+      color: "📝"
+    
+    0-39:
+      label: "Unqualified"
+      action: "Archive"
+      color: "❌"
+
+  # =============================================================================
+  # AUTOMATION RULES
+  # =============================================================================
+  
+  auto_actions:
+    hot_lead:
+      condition: "score >= 90"
+      actions:
+        - send_telegram_notification
+        - add_to_crm_priority_queue
+        - schedule_follow_up_24h
+    
+    warm_lead:
+      condition: "score >= 75 AND score < 90"
+      actions:
+        - add_to_nurture_campaign
+        - send_to_salesforce
+    
+    research_needed:
+      condition: "has_direct_email == false AND score >= 70"
+      actions:
+        - trigger_email_finder
+        - flag_for_manual_research

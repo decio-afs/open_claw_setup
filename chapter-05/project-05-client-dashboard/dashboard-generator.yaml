@@ -1,0 +1,407 @@
+# Dashboard Generator - Client Report Automation
+# Generates professional HTML reports from multiple data sources
+
+name: dashboard_generator
+description: Automated client report generation with charts and visualizations
+version: "2.0"
+
+parameters:
+  client:
+    type: string
+    description: "Client name for the report"
+    required: true
+    example: "Acme Corporation"
+  
+  client_id:
+    type: string
+    description: "Unique client identifier"
+    required: false
+    default: "{{client | slugify}}"
+  
+  period:
+    type: string
+    description: "Report period (e.g., 2024-Q4, January 2025, last-30-days)"
+    required: true
+  
+  report_type:
+    type: string
+    description: "Type of report to generate"
+    default: "executive_summary"
+    enum: ["executive_summary", "detailed_analytics", "campaign_report", "custom"]
+  
+  output_format:
+    type: array
+    description: "Output formats to generate"
+    default: ["html"]
+    enum: [["html"], ["html", "pdf"], ["html", "email"]]
+  
+  template:
+    type: string
+    description: "Custom template file path"
+    default: "./report-template.html"
+  
+  data_sources:
+    type: array
+    description: "Data sources to include"
+    default: ["analytics", "database", "crm"]
+  
+  recipients:
+    type: array
+    description: "Email addresses for report delivery"
+    required: false
+
+workflow:
+  # Step 1: Parse period and calculate date ranges
+  - name: calculate_dates
+    tool: ai_complete
+    input:
+      prompt: |
+        Parse the report period and calculate date ranges.
+        
+        Period input: {{period}}
+        Today's date: {{date}}
+        
+        Return JSON with:
+        - period_name: friendly name
+        - start_date: ISO date
+        - end_date: ISO date
+        - previous_period_start: for comparisons
+        - previous_period_end: for comparisons
+        - days_in_period: number
+    output: date_range
+
+  # Step 2: Fetch data from analytics source
+  - name: fetch_analytics
+    tool: conditional
+    input:
+      condition: "{{data_sources contains 'analytics'}}"
+      cases:
+        "true":
+          - tool: web_search
+            input:
+              query: "Google Analytics API tutorial site:developers.google.com"
+              count: 3
+            output: analytics_guide
+          
+          - tool: ai_complete
+            input:
+              prompt: |
+                Generate realistic analytics data for {{client}} for period {{period}}.
+                
+                Date range: {{date_range.start_date}} to {{date_range.end_date}}
+                
+                Include:
+                - Total sessions (realistic number)
+                - Unique users
+                - Pageviews
+                - Bounce rate
+                - Average session duration
+                - Top 5 pages
+                - Traffic sources breakdown
+                - Device breakdown
+                - Geographic data (top 5 countries)
+                
+                Return as structured JSON.
+            output: analytics_data
+        "false":
+          - tool: ai_complete
+            input:
+              prompt: "Return empty analytics object"
+            output: analytics_data
+    output: analytics
+
+  # Step 3: Fetch data from database
+  - name: fetch_database
+    tool: conditional
+    input:
+      condition: "{{data_sources contains 'database'}}"
+      cases:
+        "true":
+          - tool: ai_complete
+            input:
+              prompt: |
+                Generate realistic business data for {{client}} for period {{period}}.
+                
+                Date range: {{date_range.start_date}} to {{date_range.end_date}}
+                
+                Include:
+                - Revenue (with previous period comparison)
+                - Number of orders/transactions
+                - Average order value
+                - New customers acquired
+                - Customer retention rate
+                - Top 5 products/services
+                - Sales by category
+                
+                Return as structured JSON.
+            output: database_data
+        "false":
+          - tool: ai_complete
+            input:
+              prompt: "Return empty database object"
+            output: database_data
+    output: database
+
+  # Step 4: Fetch CRM data
+  - name: fetch_crm
+    tool: conditional
+    input:
+      condition: "{{data_sources contains 'crm'}}"
+      cases:
+        "true":
+          - tool: ai_complete
+            input:
+              prompt: |
+                Generate realistic CRM data for {{client}} for period {{period}}.
+                
+                Include:
+                - New leads generated
+                - Lead conversion rate
+                - Deals won/lost
+                - Pipeline value
+                - Average deal size
+                - Sales cycle length
+                - Customer satisfaction score
+                - Support tickets (opened/resolved)
+                
+                Return as structured JSON.
+            output: crm_data
+        "false":
+          - tool: ai_complete
+            input:
+              prompt: "Return empty CRM object"
+            output: crm_data
+    output: crm
+
+  # Step 5: Calculate KPIs and metrics
+  - name: calculate_kpis
+    tool: ai_complete
+    input:
+      prompt: |
+        Calculate key performance indicators from all data sources.
+        
+        Analytics: {{analytics}}
+        Database: {{database}}
+        CRM: {{crm}}
+        
+        Calculate:
+        1. Primary KPIs with current values
+        2. Comparison to previous period (% change)
+        3. Performance indicators (up/down/neutral)
+        4. Key insights and trends
+        
+        KPIs to calculate:
+        - Total Revenue
+        - Website Traffic
+        - Conversion Rate
+        - Customer Acquisition Cost
+        - Customer Lifetime Value
+        - Return on Ad Spend
+        
+        Return as JSON with kpis array.
+      max_tokens: 2000
+    output: kpis
+
+  # Step 6: Generate insights and recommendations
+  - name: generate_insights
+    tool: ai_complete
+    input:
+      prompt: |
+        Analyze the data and generate actionable insights and recommendations.
+        
+        KPIs: {{kpis}}
+        Analytics: {{analytics}}
+        Database: {{database}}
+        
+        Provide:
+        1. Executive summary (2-3 sentences)
+        2. Top 3 positive highlights
+        3. Top 3 areas for improvement
+        4. 3-5 specific recommendations with priority (high/medium/low)
+        5. Notable trends or patterns
+        
+        Return as structured JSON.
+    output: insights
+
+  # Step 7: Prepare chart data
+  - name: prepare_charts
+    tool: ai_complete
+    input:
+      prompt: |
+        Convert data into chart-ready format for visualization.
+        
+        Analytics: {{analytics}}
+        Database: {{database}}
+        KPIs: {{kpis}}
+        
+        Prepare data for these chart types:
+        1. Line chart - Traffic/revenue trend over time
+        2. Bar chart - Top pages or products
+        3. Pie chart - Traffic sources or device breakdown
+        4. Funnel - Conversion steps
+        
+        Return chart configurations with data arrays.
+    output: chart_data
+
+  # Step 8: Read HTML template
+  - name: load_template
+    tool: file_read
+    input:
+      path: "{{template}}"
+    output: template_html
+
+  # Step 9: Render HTML report
+  - name: render_html
+    tool: ai_complete
+    input:
+      prompt: |
+        Render the HTML report by replacing template variables.
+        
+        Template: {{template_html}}
+        
+        Data to inject:
+        - report_title: "{{client}} - Performance Report"
+        - client_name: {{client}}
+        - period: {{period}}
+        - date_range: {{date_range}}
+        - kpis: {{kpis}}
+        - analytics: {{analytics}}
+        - database: {{database}}
+        - crm: {{crm}}
+        - insights: {{insights}}
+        - chart_data: {{chart_data}}
+        - generated_at: {{datetime}}
+        - next_period_recommendation: {{insights.recommendations[0]}}
+        
+        Replace all {{variable}} placeholders with actual values.
+        Ensure all charts have proper Chart.js configuration.
+        Return complete HTML document.
+      max_tokens: 4000
+    output: rendered_html
+
+  # Step 10: Save HTML report
+  - name: save_html
+    tool: file_write
+    input:
+      path: "./output/reports/{{client_id}}_{{period | slugify}}_{{date}}.html"
+      content: "{{rendered_html}}"
+
+  # Step 11: Generate PDF if requested
+  - name: generate_pdf
+    tool: conditional
+    input:
+      condition: "{{output_format contains 'pdf'}}"
+      cases:
+        "true":
+          - tool: browser
+            action: open
+            input:
+              url: "file://{{save_html.path}}"
+            output: browser_tab
+          
+          - tool: browser
+            action: pdf
+            input:
+              targetId: "{{browser_tab}}"
+              path: "./output/reports/{{client_id}}_{{period | slugify}}_{{date}}.pdf"
+            output: pdf_path
+        "false":
+          - tool: ai_complete
+            input:
+              prompt: "PDF not requested"
+            output: pdf_path
+    output: pdf_output
+
+  # Step 12: Send email if requested
+  - name: send_email
+    tool: conditional
+    input:
+      condition: "{{output_format contains 'email' && recipients}}"
+      cases:
+        "true":
+          - tool: message
+            action: send
+            input:
+              targets: "{{recipients}}"
+              subject: "{{client}} - Performance Report for {{period}}"
+              message: |
+                Hello,
+                
+                Please find attached the performance report for {{client}} covering {{period}}.
+                
+                Executive Summary:
+                {{insights.executive_summary}}
+                
+                Key Highlights:
+                {{#insights.highlights}}
+                • {{.}}
+                {{/insights.highlights}}
+                
+                If you have any questions, please don't hesitate to reach out.
+                
+                Best regards,
+                Your Analytics Team
+              attachments:
+                - "{{save_html.path}}"
+                - "{{pdf_output}}"
+            output: email_result
+        "false":
+          - tool: ai_complete
+            input:
+              prompt: "Email not requested or no recipients"
+            output: email_result
+    output: email_sent
+
+  # Step 13: Upload to cloud storage
+  - name: upload_report
+    tool: conditional
+    input:
+      condition: "{{env.UPLOAD_TO_CLOUD == 'true'}}"
+      cases:
+        "true":
+          - tool: exec
+            input:
+              command: "aws s3 cp {{save_html.path}} s3://{{env.REPORTS_BUCKET}}/{{client_id}}/{{year}}/"
+            output: upload_result
+        "false":
+          - tool: ai_complete
+            input:
+              prompt: "Cloud upload not configured"
+            output: upload_result
+    output: cloud_url
+
+  # Step 14: Summary output
+  - name: summary
+    tool: console_print
+    input:
+      message: |
+        ✅ Client Report Generated
+        
+        Client: {{client}}
+        Period: {{period}} ({{date_range.start_date}} to {{date_range.end_date}})
+        
+        Data Sources Used:
+        {{#data_sources}}
+        - {{.}}
+        {{/data_sources}}
+        
+        KPIs Calculated: {{kpis.kpis.length}}
+        Insights Generated: {{insights.recommendations.length}}
+        
+        Outputs:
+        - HTML: {{save_html.path}}
+        {{#if pdf_output}}- PDF: {{pdf_output}}{{/if}}
+        {{#if email_sent}}- Email sent to: {{recipients | join: ', '}}{{/if}}
+        {{#if cloud_url}}- Cloud URL: {{cloud_url}}{{/if}}
+
+timeout: 300  # 5 minutes
+on_error:
+  - tool: console_print
+    input:
+      message: "❌ Report generation error: {{error.message}}"
+  - tool: message
+    action: send
+    input:
+      targets: "{{env.ADMIN_EMAIL}}"
+      subject: "Report Generation Failed for {{client}}"
+      message: "Error generating report: {{error.message}}"

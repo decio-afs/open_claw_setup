@@ -1,0 +1,35 @@
+FROM node:18-alpine
+
+LABEL maintainer="OpenClaw Automation"
+LABEL version="1.0.0"
+
+# Create app directory
+WORKDIR /app
+
+# Install dependencies
+COPY package*.json ./
+RUN npm ci --only=production
+
+# Create non-root user
+RUN addgroup -g 1001 -S openclaw && \
+    adduser -S openclaw -u 1001
+
+# Copy application files
+COPY --chown=openclaw:openclaw . .
+
+# Create necessary directories
+RUN mkdir -p /app/data /app/logs /app/skills && \
+    chown -R openclaw:openclaw /app
+
+# Switch to non-root user
+USER openclaw
+
+# Expose port
+EXPOSE 8080
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD node -e "require('http').get('http://localhost:8080/health', (r) => r.statusCode === 200 ? process.exit(0) : process.exit(1))"
+
+# Start the application
+CMD ["node", "dist/index.js"]

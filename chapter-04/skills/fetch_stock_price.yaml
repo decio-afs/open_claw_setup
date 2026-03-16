@@ -1,0 +1,71 @@
+# Skill: Fetch Stock Price
+# Description: Retrieves real-time stock price data using web search
+# Usage: openclaw skill run fetch_stock_price.yaml --ticker AAPL
+
+name: fetch_stock_price
+description: Get current stock price for a given ticker symbol
+version: "1.0"
+
+# Skill parameters - passed as arguments when running the skill
+parameters:
+  ticker:
+    type: string
+    description: "Stock ticker symbol (e.g., AAPL, TSLA, MSFT)"
+    required: true
+    default: "AAPL"
+
+# The workflow defines the steps this skill will execute
+workflow:
+  # Step 1: Search for current stock price
+  - name: search_price
+    tool: web_search
+    input:
+      query: "{{ticker}} stock price today"
+      count: 3
+    
+  # Step 2: Extract and format the price information
+  - name: extract_price
+    tool: ai_complete
+    input:
+      prompt: |
+        Extract the current stock price for {{ticker}} from these search results:
+        
+        {{search_price.results}}
+        
+        Return ONLY a JSON object in this exact format:
+        {
+          "ticker": "{{ticker}}",
+          "price": "extracted price",
+          "change": "price change (with +/- sign)",
+          "change_percent": "percentage change",
+          "timestamp": "time of quote",
+          "source": "where the data came from"
+        }
+        
+        If you cannot find the price, return {"error": "Price not found"}
+
+  # Step 3: Output the result
+  - name: output_result
+    tool: console_print
+    input:
+      message: |
+        📈 Stock Price for {{ticker}}
+        
+        Current Price: ${{extract_price.price}}
+        Change: {{extract_price.change}} ({{extract_price.change_percent}})
+        Time: {{extract_price.timestamp}}
+        Source: {{extract_price.source}}
+
+# Alternative: Save to file instead of console
+#   - name: save_result
+#     tool: file_write
+#     input:
+#       path: "./data/stocks/{{ticker}}_{{date}}.json"
+#       content: "{{extract_price}}"
+
+# Error handling
+timeout: 30  # seconds
+on_error:
+  - tool: console_print
+    input:
+      message: "❌ Error fetching stock price for {{ticker}}. Please check the ticker symbol."
